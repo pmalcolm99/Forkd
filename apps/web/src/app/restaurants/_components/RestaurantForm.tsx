@@ -41,12 +41,19 @@ export function RestaurantForm({
   const { data: cuisines } = trpc.cuisines.list.useQuery();
   const { data: aiConfig } = trpc.restaurants.claudeConfigured.useQuery();
 
+  // The automatic suggestion only fills empty fields, so it never overwrites what
+  // an import already extracted. The manual "Suggest" button always replaces.
+  const fillEmptyOnly = useRef(false);
   const suggest = trpc.restaurants.suggestMetadata.useMutation({
     onSuccess(result) {
       if (result.status === "success") {
-        setField("description", result.description);
+        if (!fillEmptyOnly.current || !values.description) {
+          setField("description", result.description);
+        }
         const match = cuisines?.find((c) => c.name.toLowerCase() === result.cuisine.toLowerCase());
-        if (match) setField("cuisineTypeId", match.id);
+        if (match && (!fillEmptyOnly.current || !values.cuisineTypeId)) {
+          setField("cuisineTypeId", match.id);
+        }
         setSuggestError(null);
       } else if (result.status === "failed") {
         setSuggestError("AI suggestion failed. You can fill in the fields manually.");
@@ -65,6 +72,7 @@ export function RestaurantForm({
     // second visit once the query was cached). Re-run as deps resolve, but only once.
     if (autoSuggest && aiConfig?.configured && values.name) {
       hasAutoSuggested.current = true;
+      fillEmptyOnly.current = true;
       suggest.mutate({ name: values.name, address: values.address, website: values.website });
     }
   }, [autoSuggest, aiConfig?.configured, values.name]); // suggest is stable; ref guards single fire
@@ -184,13 +192,14 @@ export function RestaurantForm({
             variant="flat"
             isLoading={suggest.isPending}
             isDisabled={!aiConfig?.configured || suggest.isPending}
-            onPress={() =>
+            onPress={() => {
+              fillEmptyOnly.current = false;
               suggest.mutate({
                 name: values.name ?? "",
                 address: values.address,
                 website: values.website,
-              })
-            }
+              });
+            }}
           >
             Suggest cuisine &amp; description with AI
           </Button>

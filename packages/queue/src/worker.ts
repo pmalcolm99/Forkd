@@ -4,8 +4,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
-import { db, importJobs, restaurants, getDecryptedConfigValue } from "@forkd/db";
-import { logger } from "@forkd/shared";
+import { db, importJobs, restaurants } from "@forkd/db";
+import { z } from "zod";
+import {
+  countryCodeEnum,
+  importDraftSchema,
+  logger,
+  usStateEnum,
+  type ImportDraft,
+} from "@forkd/shared";
 import { getRedisOptions } from "./redis";
 import type { ImportJobData } from "./queue";
 import { scrapePost } from "./pipeline/scraper";
@@ -14,13 +21,17 @@ import { extractAudio } from "./pipeline/audioExtractor";
 import { transcribeAudio } from "./pipeline/transcriber";
 import { extractRestaurantInfo } from "./pipeline/extractorAi";
 import { confirmWithGooglePlaces } from "./pipeline/confirmer";
-import { fetchAndStoreGooglePhoto } from "./pipeline/googlePhoto";
 
 async function setStatus(
   jobId: string,
   status: (typeof importJobs.$inferInsert)["status"],
   step: string,
-  extra?: { errorMessage?: string; restaurantId?: string; completedAt?: Date }
+  extra?: {
+    errorMessage?: string;
+    restaurantId?: string;
+    draft?: ImportDraft;
+    completedAt?: Date;
+  }
 ): Promise<void> {
   await db
     .update(importJobs)
@@ -30,7 +41,7 @@ async function setStatus(
 }
 
 async function processImport(data: ImportJobData): Promise<void> {
-  const { jobId, sourceUrl, userId } = data;
+  const { jobId, sourceUrl } = data;
   const maxSecs = parseInt(process.env.VIDEO_MAX_LENGTH_SECONDS ?? "120", 10);
   const videoEnabled = process.env.VIDEO_PARSING_ENABLED !== "false";
 
@@ -88,53 +99,44 @@ async function processImport(data: ImportJobData): Promise<void> {
       }
     }
 
-    // ── Create draft restaurant ───────────────────────────────────────────────
+    // ── Build the Add-form draft ─────────────────────────────────────────────
+    // The import does not create the restaurant. The user reviews this draft on
+    // the regular "Add restaurant" page, which saves via restaurants.create —
+    // the same path as a manual add (Place Details, opening hours, photos).
     // Prefer Google-confirmed region; fall back to the AI extraction.
-    const country = confirmed?.countryCode ?? extracted.country ?? "US";
-    const state = confirmed?.stateCode ?? (country === "US" ? (extracted.state ?? null) : null);
+    const country =
+      countryCodeEnum.safeParse(confirmed?.countryCode ?? extracted.country).data ?? "US";
+    const state =
+      country === "US"
+        ? (usStateEnum.safeParse(confirmed?.stateCode ?? extracted.state).data ?? null)
+        : null;
     const address =
       confirmed?.formattedAddress ??
       (extracted.address || [state, country].filter(Boolean).join(", "));
 
-    const [newRestaurant] = await db
-      .insert(restaurants)
-      .values({
-        name: confirmed?.name ?? extracted.name,
-        address,
-        state: state as (typeof restaurants.$inferInsert)["state"],
-        country,
-        description: extracted.description || null,
-        status: "want_to_try",
-        socialUrl: sourceUrl,
-        addedByUserId: userId,
-        googlePlaceId: confirmed?.placeId ?? null,
-        googleRating: confirmed?.rating != null ? String(confirmed.rating) : null,
-        googleRatingFetchedAt: confirmed?.rating != null ? new Date() : null,
-        googlePriceLevel: confirmed?.priceLevel ?? null,
-        googleOpeningHours: confirmed?.openingHours ?? null,
-        latitude: confirmed?.latitude != null ? String(confirmed.latitude) : null,
-        longitude: confirmed?.longitude != null ? String(confirmed.longitude) : null,
-      })
-      .returning();
+    const draft: ImportDraft = {
+      name: (confirmed?.name ?? extracted.name).slice(0, 200),
+      address: address.slice(0, 500),
+      country,
+      state,
+      description: extracted.description ? extracted.description.slice(0, 2000) : null,
+      cuisine: extracted.cuisine ? extracted.cuisine.slice(0, 100) : null,
+      website: z.string().url().safeParse(confirmed?.website).data ?? null,
+      googlePlaceId: confirmed?.placeId ?? null,
+      googleRating: confirmed?.rating ?? null,
+      latitude: confirmed?.latitude ?? null,
+      longitude: confirmed?.longitude ?? null,
+      socialUrl: sourceUrl,
+    };
 
-    if (!newRestaurant) throw new Error("Restaurant insert returned no rows");
+    // Validate here so a bad draft fails the job with a clear message instead of
+    // silently reaching the form as null.
+    const checked = importDraftSchema.safeParse(draft);
+    if (!checked.success) throw new Error("Could not build restaurant details from this post");
 
-    // Best-effort: fetch first Google Places photo. Never blocks restaurant creation.
-    if (confirmed?.photoName) {
-      const apiKey = await getDecryptedConfigValue("google_places.api_key", db);
-      if (apiKey) {
-        await fetchAndStoreGooglePhoto(confirmed.photoName, apiKey, newRestaurant.id, db).catch(
-          (err) => logger.warn({ err, jobId }, "Google Places photo fetch failed — skipping")
-        );
-      }
-    }
+    await setStatus(jobId, "completed", "Done", { draft: checked.data, completedAt: new Date() });
 
-    await setStatus(jobId, "completed", "Done", {
-      restaurantId: newRestaurant.id,
-      completedAt: new Date(),
-    });
-
-    logger.info({ jobId, restaurantId: newRestaurant.id }, "Import job completed");
+    logger.info({ jobId }, "Import job completed — draft ready for review");
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error";
     logger.error({ err, jobId }, "Import job failed");

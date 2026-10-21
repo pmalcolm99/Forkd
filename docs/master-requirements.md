@@ -365,7 +365,8 @@ Seeded on first run with a starter list (~20 common cuisines); Admins can add/re
 | `status`        | `import_status_enum` not null default `queued` | see below                                         |
 | `step`          | text nullable                                  | human-readable current step, e.g., "transcribing" |
 | `error_message` | text nullable                                  | populated if `status = failed`                    |
-| `restaurant_id` | uuid nullable                                  | FK → `restaurants.id`, set when draft is created  |
+| `restaurant_id` | uuid nullable                                  | FK → `restaurants.id`, set for `duplicate_found`  |
+| `draft`         | jsonb nullable                                 | Add-form prefill, set when `status = completed`   |
 | `created_at`    | timestamp default now()                        |                                                   |
 | `updated_at`    | timestamp default now()                        |                                                   |
 | `completed_at`  | timestamp nullable                             |                                                   |
@@ -648,10 +649,10 @@ This is the most complex feature. The pipeline mirrors Norish's video import flo
    - Parses the JSON response.
    - **Optional second step:** if Google Places is configured, the worker runs the extracted name+location through Google Places text search to confirm a match and pull authoritative address/coordinates/place_id/rating. If no Places match, the extracted values are used as-is.
 7. **Status `completed`.** The worker:
-   - Creates a draft `restaurants` row with the populated fields, `status = want_to_try`, `social_url = original URL`, `added_by_user_id = the importing user`.
-   - Sets `import_jobs.restaurant_id = new_row.id` and `import_jobs.status = completed`.
+   - Builds a draft (name, address, region, description, cuisine, website, Google place/rating/coordinates, `social_url = original URL`) validated by `importDraftSchema` in `@forkd/shared`, and stores it in `import_jobs.draft`. **It does not create the restaurant.**
+   - Sets `import_jobs.status = completed`.
    - Cleans up all temp files (video, audio).
-8. **The client** sees status `completed` on its next poll and redirects the user to the new restaurant's edit page where they can review, adjust, and save.
+8. **The client** sees status `completed` on its next poll and redirects the user to the regular **Add restaurant** page (`/restaurants/new?importJob=<id>`), prefilled from the draft. The user reviews, adjusts, and taps **Add restaurant**, which saves through `restaurants.create` — the same path as a manual add, so it gets the same Place Details, opening hours and up to 5 Google photos. Backing out leaves nothing behind.
 9. **On failure** at any step, the worker sets `import_jobs.status = failed`, populates `error_message`, cleans up temp files, and the client surfaces the error.
 
 ### 8.2 Why this shape

@@ -3,6 +3,7 @@ import { and, count, eq, gte } from "drizzle-orm";
 import { z } from "zod";
 import { importJobs } from "@forkd/db";
 import { importQueue } from "@forkd/queue";
+import { importDraftSchema } from "@forkd/shared";
 import { protectedProcedure, router } from "../trpc";
 
 const ALLOWED_HOSTS = new Set([
@@ -76,6 +77,7 @@ export const importRouter = router({
           step: importJobs.step,
           errorMessage: importJobs.errorMessage,
           restaurantId: importJobs.restaurantId,
+          draft: importJobs.draft,
         })
         .from(importJobs)
         .where(and(eq(importJobs.id, input.jobId), eq(importJobs.userId, ctx.user.id)))
@@ -85,6 +87,9 @@ export const importRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Import job not found" });
       }
 
-      return job;
+      // The draft is JSON we wrote, but it crosses into the browser — validate it.
+      const draft =
+        job.draft == null ? null : (importDraftSchema.safeParse(job.draft).data ?? null);
+      return { ...job, draft };
     }),
 });

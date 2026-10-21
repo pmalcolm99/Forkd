@@ -92,6 +92,13 @@
       "when": 1786948541339,
       "tag": "0012_thankful_living_tribunal",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792546783131,
+      "tag": "0013_aspiring_tombstone",
+      "breakpoints": true
     }
   ]
 }

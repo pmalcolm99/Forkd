@@ -76,6 +76,8 @@ const createRestaurantBase = z.object({
   cuisineTypeId: z.string().uuid().nullable().optional(),
   description: z.string().max(2000).nullable().optional(),
   website: z.string().url().nullable().optional(),
+  // Link to the social media post a restaurant was imported from.
+  socialUrl: z.string().url().max(2000).nullable().optional(),
   status: restaurantStatusEnum.default("want_to_try"),
   googlePlaceId: z.string().nullable().optional(),
   googleRating: z.number().min(0).max(5).nullable().optional(),
@@ -166,6 +168,7 @@ export function restaurantRowToInput(row: {
   cuisineTypeId: string | null;
   description: string | null;
   website: string | null;
+  socialUrl: string | null;
   status: RestaurantStatus;
 }): CreateRestaurantInput {
   return {
@@ -176,6 +179,7 @@ export function restaurantRowToInput(row: {
     cuisineTypeId: row.cuisineTypeId ?? undefined,
     description: row.description ?? undefined,
     website: row.website ?? undefined,
+    socialUrl: row.socialUrl ?? undefined,
     status: row.status,
   };
 }

@@ -129,3 +129,74 @@ describe("import.start — rate limiting", () => {
     });
   });
 });
+
+// ── Status / draft ────────────────────────────────────────────────────────────
+
+function makeMockDbWithJob(job: Record<string, unknown> | undefined) {
+  return {
+    select: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue(job ? [job] : []),
+        }),
+      }),
+    }),
+    // protectedProcedure touches user.lastActiveAt.
+    update: vi.fn().mockReturnValue({
+      set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
+    }),
+  };
+}
+
+describe("import.status — draft", () => {
+  const baseJob = {
+    status: "completed",
+    step: "Done",
+    errorMessage: null,
+    restaurantId: null,
+  };
+  const validDraft = {
+    name: "Casa Bonita",
+    address: "6715 W Colfax Ave, Lakewood, CO 80214, USA",
+    country: "US",
+    state: "CO",
+    description: "Pink palace with cliff divers.",
+    cuisine: "Mexican",
+    website: null,
+    googlePlaceId: "ChIJtest",
+    googleRating: 4.1,
+    latitude: 39.74,
+    longitude: -105.07,
+    socialUrl: "https://www.tiktok.com/@user/video/1234567890",
+  };
+
+  it("returns the validated draft", async () => {
+    const caller = await makeImportCaller(makeMockDbWithJob({ ...baseJob, draft: validDraft }));
+    const result = await caller.import.status({ jobId: TEST_UUID });
+    expect(result.draft).toEqual(validDraft);
+  });
+
+  it("returns null for a malformed draft", async () => {
+    const caller = await makeImportCaller(
+      makeMockDbWithJob({ ...baseJob, draft: { name: "", socialUrl: "not a url" } })
+    );
+    const result = await caller.import.status({ jobId: TEST_UUID });
+    expect(result.draft).toBeNull();
+  });
+
+  it("returns null when the job has no draft (legacy or still running)", async () => {
+    const caller = await makeImportCaller(
+      makeMockDbWithJob({ ...baseJob, restaurantId: TEST_UUID, draft: null })
+    );
+    const result = await caller.import.status({ jobId: TEST_UUID });
+    expect(result.draft).toBeNull();
+    expect(result.restaurantId).toBe(TEST_UUID);
+  });
+
+  it("404s for another user's job", async () => {
+    const caller = await makeImportCaller(makeMockDbWithJob(undefined));
+    await expect(caller.import.status({ jobId: TEST_UUID })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+});

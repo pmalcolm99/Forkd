@@ -9,6 +9,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.3",
+    highlights: [
+      {
+        title: "Imports open the Add restaurant page",
+        description:
+          "Importing from TikTok, YouTube or Facebook now fills in the regular Add restaurant form for you to check. Nothing is saved until you tap Add restaurant — and it gets the same 5 Google photos, hours and details as adding one by hand.",
+      },
+      {
+        title: "Refresh fills in missing photos",
+        description:
+          "On a restaurant with fewer than 5 photos, Refresh now pulls in more from Google until it has 5 — handy for places imported earlier that only got one.",
+      },
+    ],
+  },
+  {
     version: "1.2.2",
     highlights: [
       {

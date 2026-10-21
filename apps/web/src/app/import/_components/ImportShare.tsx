@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Spinner } from "@heroui/react";
 import { trpc } from "@/lib/trpc/client";
+import { importRedirect } from "@/lib/importFlow";
 
 const STATUS_LABELS: Record<string, string> = {
   queued: "Queued…",
@@ -58,12 +59,12 @@ export function ImportShare() {
 
   const status = statusQuery.data?.status;
   const restaurantId = statusQuery.data?.restaurantId;
+  const hasDraft = !!statusQuery.data?.draft;
 
   useEffect(() => {
-    if (status === "completed" && restaurantId) router.push(`/restaurants/${restaurantId}/edit`);
-    if (status === "duplicate_found" && restaurantId)
-      router.push(`/restaurants/${restaurantId}/edit?duplicate=1`);
-  }, [status, restaurantId, router]);
+    const target = importRedirect(jobId, status, restaurantId, hasDraft);
+    if (target) router.push(target);
+  }, [jobId, status, restaurantId, hasDraft, router]);
 
   if (!sharedUrl) {
     return (

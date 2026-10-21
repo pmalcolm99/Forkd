@@ -24,8 +24,8 @@ import {
 } from "@forkd/shared";
 import { adminProcedure, protectedProcedure, router } from "../trpc";
 import { suggestRestaurantMetadata } from "../ai/anthropic";
-import { searchPlaces, getPlaceRating } from "../external/google-places";
-import { fetchAndStoreGooglePhoto } from "../external/google-photo";
+import { searchPlaces, getPlaceRating, type GooglePhotoCandidate } from "../external/google-places";
+import { fetchAndStoreGooglePhoto, selectGooglePhotosToFetch } from "../external/google-photo";
 import { getDecryptedConfigValue } from "../config/read";
 import type { db as DbType } from "@forkd/db";
 
@@ -117,9 +117,7 @@ async function runBulkMetadataRefresh(db: typeof DbType, startedAt: string): Pro
               updatedAt: new Date(),
             })
             .where(eq(restaurants.id, r.id));
-          if (result.photoNames.length > 0) {
-            await fetchGooglePhotosIfNeeded(result.photoNames, apiKey, r.id, db);
-          }
+          await topUpGooglePhotos(result.photos, apiKey, r.id, db);
           updated += 1;
         }
       } catch (err) {
@@ -140,22 +138,29 @@ async function runBulkMetadataRefresh(db: typeof DbType, startedAt: string): Pro
   }
 }
 
-// Fetch up to 5 Google Places photos for a restaurant, skipping if photos already exist.
-async function fetchGooglePhotosIfNeeded(
-  photoNames: string[],
+// Top a restaurant up to DEFAULT_PHOTO_TARGET photos from Google Places, skipping
+// Google photos it already has. Used by create, refresh and the bulk refresh, so
+// listings that started with fewer (e.g. older social imports) fill in over time.
+async function topUpGooglePhotos(
+  candidates: GooglePhotoCandidate[],
   apiKey: string,
   restaurantId: string,
   db: typeof DbType
 ) {
-  if (photoNames.length === 0) return;
-  const [existing] = await db
-    .select({ c: count() })
+  if (candidates.length === 0) return;
+  const existing = await db
+    .select({ source: restaurantPhotos.source, sourceRef: restaurantPhotos.sourceRef })
     .from(restaurantPhotos)
     .where(eq(restaurantPhotos.restaurantId, restaurantId));
-  if ((existing?.c ?? 0) > 0) return;
+  const google = existing.filter((p) => p.source === "google_places");
+  const toFetch = selectGooglePhotosToFetch(candidates, {
+    totalCount: existing.length,
+    storedRefs: google.flatMap((p) => (p.sourceRef ? [p.sourceRef] : [])),
+    legacyGoogleCount: google.filter((p) => !p.sourceRef).length,
+  });
   await Promise.allSettled(
-    photoNames.map((name) =>
-      fetchAndStoreGooglePhoto(name, apiKey, restaurantId, db).catch((err) =>
+    toFetch.map((photo) =>
+      fetchAndStoreGooglePhoto(photo, apiKey, restaurantId, db).catch((err) =>
         logger.warn({ err, restaurantId }, "Google Places photo fetch failed — skipping")
       )
     )
@@ -327,7 +332,7 @@ export const restaurantsRouter = router({
       .returning();
     if (!row) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 
-    // Best-effort: store ratingsTotal and fetch up to 5 Google Places photos.
+    // Best-effort: store ratingsTotal and fetch Google Places photos (up to the default count).
     if (row.googlePlaceId) {
       const apiKey = await getDecryptedConfigValue("google_places.api_key", ctx.db);
       if (apiKey) {
@@ -341,7 +346,7 @@ export const restaurantsRouter = router({
               googleOpeningHours: details.openingHours,
             })
             .where(eq(restaurants.id, row.id));
-          await fetchGooglePhotosIfNeeded(details.photoNames, apiKey, row.id, ctx.db);
+          await topUpGooglePhotos(details.photos, apiKey, row.id, ctx.db);
         }
       }
     }
@@ -457,11 +462,11 @@ export const restaurantsRouter = router({
           })
           .where(eq(restaurants.id, input.restaurantId));
 
-        // Fetch up to 5 Google photos if none stored yet.
-        if (top.photoNames.length > 0) {
+        // Top up to the default photo count from Google.
+        if (top.photos.length > 0) {
           const apiKey = await getDecryptedConfigValue("google_places.api_key", ctx.db);
           if (apiKey) {
-            await fetchGooglePhotosIfNeeded(top.photoNames, apiKey, input.restaurantId, ctx.db);
+            await topUpGooglePhotos(top.photos, apiKey, input.restaurantId, ctx.db);
           }
         }
 
@@ -494,11 +499,11 @@ export const restaurantsRouter = router({
         })
         .where(eq(restaurants.id, input.restaurantId));
 
-      // Fetch up to 5 Google photos if none stored yet.
-      if (result.photoNames.length > 0) {
+      // Top up to the default photo count from Google.
+      if (result.photos.length > 0) {
         const apiKey = await getDecryptedConfigValue("google_places.api_key", ctx.db);
         if (apiKey) {
-          await fetchGooglePhotosIfNeeded(result.photoNames, apiKey, input.restaurantId, ctx.db);
+          await topUpGooglePhotos(result.photos, apiKey, input.restaurantId, ctx.db);
         }
       }
 

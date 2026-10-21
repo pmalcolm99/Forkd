@@ -273,9 +273,6 @@ importers:
       playwright-core:
         specifier: ^1.50.0
         version: 1.60.0
-      sharp:
-        specifier: ^0.33.0
-        version: 0.33.5
       zod:
         specifier: ^3.24.0
         version: 3.25.76

@@ -23,5 +23,10 @@ export const restaurantPhotos = pgTable("restaurant_photos", {
   optimizedAt: timestamp("optimized_at"),
   // Full-size byte size before optimization (for savings reporting / revert).
   originalByteSize: integer("original_byte_size"),
+  // Google Places photos: a stable fingerprint of the source photo (see
+  // googlePhotoRef in @forkd/api) so a metadata refresh can top up to the default
+  // photo count without re-downloading ones already stored. Null for user uploads
+  // and for Google photos stored before this column existed.
+  sourceRef: text("source_ref"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

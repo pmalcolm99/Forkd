@@ -64,3 +64,13 @@ pnpm test
 ```
 
 Tests run with Vitest in Node environment. The `next/headers`, `@forkd/auth`, and `@forkd/shared` modules are mocked — no real DB or Next.js runtime required.
+
+## Google Places photos
+
+Restaurants linked to Google Places are topped up to `DEFAULT_PHOTO_TARGET` (5) photos by
+`topUpGooglePhotos` in `routers/restaurants.ts` — on create, on "Refresh metadata", and during
+the admin bulk refresh. User uploads count toward the target. Each stored Google photo keeps a
+fingerprint in `restaurant_photos.source_ref` (`googlePhotoRef`: pixel size + contributor URI),
+because Google's photo `name` token can change between requests. `selectGooglePhotosToFetch`
+(`external/google-photo.ts`) skips candidates already stored and, for photos saved before
+fingerprints existed, assumes they were the first ones in Google's order.

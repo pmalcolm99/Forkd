@@ -4,6 +4,18 @@ import { recordApiUsage } from "@forkd/db";
 import { logger, parseGooglePriceLevel, type OpeningHours } from "@forkd/shared";
 import { getDecryptedConfigValue } from "../config/read";
 
+/** A Google Places photo we could download: its API resource name plus a stable fingerprint. */
+export type GooglePhotoCandidate = {
+  // Resource name used to fetch the media ("places/…/photos/…"). Google may rotate it.
+  name: string;
+  // Stable identity for de-duplication — see googlePhotoRef.
+  ref: string;
+};
+
+// Google returns at most 10 photos per place; keep them all so a top-up has spares
+// beyond the ones already stored.
+const MAX_PHOTO_CANDIDATES = 10;
+
 export type SearchResult = {
   placeId: string;
   name: string;
@@ -13,7 +25,7 @@ export type SearchResult = {
   rating: number | null;
   ratingsTotal: number | null;
   website: string | null;
-  photoNames: string[];
+  photos: GooglePhotoCandidate[];
   // ISO 3166-1 alpha-2 country code (e.g. "US", "JP") parsed from address components.
   countryCode: string | null;
   // 2-letter US state code parsed from administrative_area_level_1 (US only).
@@ -34,7 +46,7 @@ export type GetPlaceRatingResult =
       ratingsTotal: number | null;
       latitude: number | null;
       longitude: number | null;
-      photoNames: string[];
+      photos: GooglePhotoCandidate[];
       priceLevel: number | null;
       openingHours: OpeningHours | null;
     }
@@ -71,6 +83,30 @@ function buildOpeningHours(
   return Object.keys(oh).length > 0 ? oh : null;
 }
 
+const photoSchema = z.object({
+  name: z.string(),
+  widthPx: z.number().int().optional(),
+  heightPx: z.number().int().optional(),
+  authorAttributions: z.array(z.object({ uri: z.string().optional() })).optional(),
+});
+
+/**
+ * Fingerprint a Google photo by its pixel size and contributor. Google's photo
+ * `name` token can change between requests for the same photo; these fields
+ * don't, so this is what we store (restaurant_photos.source_ref) to recognise
+ * photos we already have.
+ */
+export function googlePhotoRef(photo: z.infer<typeof photoSchema>): string {
+  const author = photo.authorAttributions?.[0]?.uri ?? "";
+  return `${photo.widthPx ?? 0}x${photo.heightPx ?? 0}:${author}`;
+}
+
+function toCandidates(photos: z.infer<typeof photoSchema>[] | undefined): GooglePhotoCandidate[] {
+  return (photos ?? [])
+    .slice(0, MAX_PHOTO_CANDIDATES)
+    .map((ph) => ({ name: ph.name, ref: googlePhotoRef(ph) }));
+}
+
 const placeSchema = z.object({
   id: z.string(),
   displayName: z.object({ text: z.string() }),
@@ -79,7 +115,7 @@ const placeSchema = z.object({
   rating: z.number().optional(),
   userRatingCount: z.number().int().optional(),
   websiteUri: z.string().optional(),
-  photos: z.array(z.object({ name: z.string() })).optional(),
+  photos: z.array(photoSchema).optional(),
   addressComponents: z.array(addressComponentSchema).optional(),
   priceLevel: z.string().optional(),
   regularOpeningHours: regularOpeningHoursSchema.optional(),
@@ -109,7 +145,7 @@ const ratingResponseSchema = z.object({
   rating: z.number().optional(),
   userRatingCount: z.number().int().optional(),
   location: z.object({ latitude: z.number(), longitude: z.number() }).optional(),
-  photos: z.array(z.object({ name: z.string() })).optional(),
+  photos: z.array(photoSchema).optional(),
   priceLevel: z.string().optional(),
   regularOpeningHours: regularOpeningHoursSchema.optional(),
   utcOffsetMinutes: z.number().int().optional(),
@@ -185,7 +221,7 @@ export async function searchPlaces(
         rating: p.rating ?? null,
         ratingsTotal: p.userRatingCount ?? null,
         website: p.websiteUri ?? null,
-        photoNames: (p.photos ?? []).slice(0, 5).map((ph) => ph.name),
+        photos: toCandidates(p.photos),
         countryCode,
         stateCode,
         priceLevel: parseGooglePriceLevel(p.priceLevel),
@@ -252,7 +288,7 @@ export async function getPlaceRating(
       ratingsTotal: parsed.data.userRatingCount ?? null,
       latitude: parsed.data.location?.latitude ?? null,
       longitude: parsed.data.location?.longitude ?? null,
-      photoNames: (parsed.data.photos ?? []).slice(0, 5).map((ph) => ph.name),
+      photos: toCandidates(parsed.data.photos),
       priceLevel: parseGooglePriceLevel(parsed.data.priceLevel),
       openingHours: buildOpeningHours(
         parsed.data.regularOpeningHours,

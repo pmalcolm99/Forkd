@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Button,
@@ -13,6 +13,7 @@ import {
   Spinner,
 } from "@heroui/react";
 import { trpc } from "@/lib/trpc/client";
+import { importRedirect } from "@/lib/importFlow";
 
 type Props = {
   isOpen: boolean;
@@ -61,13 +62,12 @@ export function ImportModal({ isOpen, onClose }: Props) {
   const step = statusQuery.data?.step;
   const errorMessage = statusQuery.data?.errorMessage;
   const restaurantId = statusQuery.data?.restaurantId;
+  const hasDraft = !!statusQuery.data?.draft;
 
-  if (status === "completed" && restaurantId) {
-    router.push(`/restaurants/${restaurantId}/edit`);
-  }
-  if (status === "duplicate_found" && restaurantId) {
-    router.push(`/restaurants/${restaurantId}/edit?duplicate=1`);
-  }
+  useEffect(() => {
+    const target = importRedirect(jobId, status, restaurantId, hasDraft);
+    if (target) router.push(target);
+  }, [jobId, status, restaurantId, hasDraft, router]);
 
   function handleClose() {
     setUrl("");

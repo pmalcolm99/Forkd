@@ -10,7 +10,7 @@ export type ConfirmedPlace = {
   latitude: number;
   longitude: number;
   rating: number | null;
-  photoName: string | null;
+  website: string | null;
   countryCode: string | null;
   stateCode: string | null;
   priceLevel: number | null;
@@ -41,7 +41,7 @@ const placeSchema = z.object({
   formattedAddress: z.string(),
   location: z.object({ latitude: z.number(), longitude: z.number() }),
   rating: z.number().optional(),
-  photos: z.array(z.object({ name: z.string() })).optional(),
+  websiteUri: z.string().optional(),
   addressComponents: z.array(addressComponentSchema).optional(),
   priceLevel: z.string().optional(),
   regularOpeningHours: regularOpeningHoursSchema.optional(),
@@ -83,7 +83,7 @@ export async function confirmWithGooglePlaces(
         "Content-Type": "application/json",
         "X-Goog-Api-Key": apiKey,
         "X-Goog-FieldMask":
-          "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.photos,places.addressComponents,places.priceLevel,places.regularOpeningHours,places.utcOffsetMinutes",
+          "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.websiteUri,places.addressComponents,places.priceLevel,places.regularOpeningHours,places.utcOffsetMinutes",
       },
       body: JSON.stringify({ textQuery: query, maxResultCount: 1 }),
       signal: ac.signal,
@@ -116,7 +116,7 @@ export async function confirmWithGooglePlaces(
       latitude: p.location.latitude,
       longitude: p.location.longitude,
       rating: p.rating ?? null,
-      photoName: p.photos?.[0]?.name ?? null,
+      website: p.websiteUri ?? null,
       countryCode,
       stateCode: countryCode === "US" ? (admin1?.shortText ?? null) : null,
       priceLevel: parseGooglePriceLevel(p.priceLevel),

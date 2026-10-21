@@ -4,6 +4,7 @@ export * from "./schemas/reviews";
 export * from "./schemas/photos";
 export * from "./schemas/storage";
 export * from "./schemas/splits";
+export * from "./schemas/imports";
 export * from "./photoPaths";
 export * from "./currencies";
 export * from "./receiptEncoding";

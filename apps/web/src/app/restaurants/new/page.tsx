@@ -1,18 +1,37 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Alert, Button, Input } from "@heroui/react";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Alert, Button, Input, Link, Spinner } from "@heroui/react";
 import type { CreateRestaurantInput } from "@forkd/shared";
 import { countryCodeEnum, usStateEnum } from "@forkd/shared";
 import { trpc } from "@/lib/trpc/client";
 import { LinkButton } from "@/components/LinkButton";
+import { importDraftToPrefill } from "@/lib/importFlow";
 import { RestaurantForm } from "../_components/RestaurantForm";
 
 type Step = "search" | "form";
 
+// useSearchParams on a statically rendered route needs a Suspense boundary.
 export default function NewRestaurantPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <Spinner size="lg" />
+        </div>
+      }
+    >
+      <NewRestaurant />
+    </Suspense>
+  );
+}
+
+function NewRestaurant() {
   const router = useRouter();
+  // Set when arriving from a finished social-media import (?importJob=<id>): the
+  // form is prefilled from the import's draft and saved like any other add.
+  const importJobId = useSearchParams().get("importJob");
   const [step, setStep] = useState<Step>("search");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchEnabled, setSearchEnabled] = useState(false);
@@ -29,6 +48,12 @@ export default function NewRestaurantPage() {
       { enabled: searchEnabled && searchQuery.trim().length > 0 }
     );
 
+  const importStatus = trpc.import.status.useQuery(
+    { jobId: importJobId ?? "" },
+    { enabled: !!importJobId, retry: false }
+  );
+  const cuisines = trpc.cuisines.list.useQuery(undefined, { enabled: !!importJobId });
+
   const { mutate, isPending } = trpc.restaurants.create.useMutation({
     onSuccess(row) {
       router.push(`/restaurants/${row.id}`);
@@ -41,6 +66,59 @@ export default function NewRestaurantPage() {
   function handleSubmit(data: CreateRestaurantInput) {
     setSubmitError(null);
     mutate(data);
+  }
+
+  if (importJobId) {
+    if (importStatus.isLoading || cuisines.isLoading) {
+      return (
+        <div className="flex min-h-screen items-center justify-center">
+          <Spinner size="lg" />
+        </div>
+      );
+    }
+    const draft = importStatus.data?.draft;
+    if (!draft) {
+      return (
+        <main className="mx-auto max-w-xl p-6">
+          <Alert color="danger" className="mb-4">
+            This import couldn&apos;t be loaded. Try importing the post again, or add the restaurant
+            manually.
+          </Alert>
+          <LinkButton href="/restaurants/new" color="primary">
+            Add manually
+          </LinkButton>
+        </main>
+      );
+    }
+    return (
+      <main className="mx-auto max-w-xl p-6">
+        <LinkButton href="/restaurants" variant="light" size="sm" className="mb-4 -ml-2">
+          ← All restaurants
+        </LinkButton>
+        <h1 className="mb-6 text-2xl font-bold">Add restaurant</h1>
+        <Alert color="primary" className="mb-4">
+          <span>
+            Imported from{" "}
+            <Link href={draft.socialUrl} isExternal size="sm" className="break-all">
+              this post
+            </Link>
+            . Review the details below and tap Add restaurant to save it.
+          </span>
+        </Alert>
+        {submitError && (
+          <Alert color="danger" className="mb-4">
+            {submitError}
+          </Alert>
+        )}
+        <RestaurantForm
+          defaultValues={importDraftToPrefill(draft, cuisines.data ?? [])}
+          onSubmit={handleSubmit}
+          isSubmitting={isPending}
+          submitLabel="Add restaurant"
+          autoSuggest={!!draft.googlePlaceId}
+        />
+      </main>
+    );
   }
 
   // Skip search step when Google Places key is not configured (gpConfig loaded = false)
