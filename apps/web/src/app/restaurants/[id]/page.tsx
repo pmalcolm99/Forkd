@@ -9,6 +9,8 @@ import {
   formatPriceLevel,
   getCountryName,
   getTodayHours,
+  safeExternalUrl,
+  socialPlatformLabel,
   type OpeningHours,
 } from "@forkd/shared";
 import { serverTrpc } from "@/lib/trpc/server";
@@ -21,6 +23,7 @@ import { AddReviewButton } from "./_components/AddReviewButton";
 import { PhotoGallery } from "./_components/PhotoGallery";
 import { PhotoUploadButton } from "./_components/PhotoUploadButton";
 import { OpenInMapsButton } from "@/components/OpenInMapsButton";
+import { ExternalLinkButton } from "@/components/ExternalLinkButton";
 import { photoUrl } from "@/lib/photoUrl";
 
 interface Props {
@@ -58,6 +61,11 @@ export default async function RestaurantDetailPage({ params }: Props) {
   const otherReviews = currentUser
     ? row.reviews.filter((r) => r.userId !== currentUser.id)
     : row.reviews;
+
+  // Stored URLs are rendered only when they are plain http(s) links — a
+  // `javascript:` URL in an href would run script when tapped.
+  const websiteUrl = safeExternalUrl(row.website);
+  const socialUrl = safeExternalUrl(row.socialUrl);
 
   const statusColor = RESTAURANT_STATUS_COLORS[row.status];
   const priceLabel = formatPriceLevel(row.googlePriceLevel);
@@ -101,6 +109,9 @@ export default async function RestaurantDetailPage({ params }: Props) {
           latitude={row.latitude}
           longitude={row.longitude}
         />
+        {socialUrl && (
+          <ExternalLinkButton href={socialUrl}>{socialPlatformLabel(socialUrl)}</ExternalLinkButton>
+        )}
       </div>
 
       {(row.latitude === null || row.longitude === null) && (
@@ -128,12 +139,12 @@ export default async function RestaurantDetailPage({ params }: Props) {
           <dt className="font-medium text-default-500">Cuisine</dt>
           <dd>{row.cuisineType?.name ?? "—"}</dd>
 
-          {row.website && (
+          {websiteUrl && (
             <>
               <dt className="font-medium text-default-500">Website</dt>
               <dd>
                 <a
-                  href={row.website}
+                  href={websiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline break-all"

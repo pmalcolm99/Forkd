@@ -85,7 +85,10 @@ COPY --from=builder --chown=node:node /app/packages/db/migrations  ./migrations
 # Copied from builder stage where it was staged in /tmp/playwright-core.
 COPY --from=builder --chown=node:node /tmp/playwright-core ./node_modules/playwright-core
 
-ARG YT_DLP_VERSION=2025.01.15
+ARG YT_DLP_VERSION=2026.12.06
+# SHA-256 of the yt-dlp binary for YT_DLP_VERSION, from the release's SHA2-256SUMS
+# file. The build fails if the download doesn't match. Update both together.
+ARG YT_DLP_SHA256=72dc239eb5d7706361f166198753981d5353ef2d44672d0a5034a57ce595b26d
 
 # postgresql17-client provides pg_dump/pg_restore (matching the postgres:17 server)
 # for the backup/restore feature; tar (GNU) builds/extracts backup archives;
@@ -93,6 +96,7 @@ ARG YT_DLP_VERSION=2025.01.15
 RUN apk add --no-cache vips libheif ffmpeg python3 postgresql17-client tar su-exec \
     && wget -qO /usr/local/bin/yt-dlp \
        "https://github.com/yt-dlp/yt-dlp/releases/download/${YT_DLP_VERSION}/yt-dlp" \
+    && echo "${YT_DLP_SHA256}  /usr/local/bin/yt-dlp" | sha256sum -c - \
     && chmod +x /usr/local/bin/yt-dlp \
     && mkdir -p /app/uploads /app/backups \
     && chown node:node /app/uploads /app/backups

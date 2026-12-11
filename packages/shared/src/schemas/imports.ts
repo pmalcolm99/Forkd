@@ -13,11 +13,11 @@ export const importDraftSchema = z.object({
   description: z.string().max(2000).nullable().optional(),
   // Free-text cuisine from the AI extraction; the form maps it to a cuisine type.
   cuisine: z.string().max(100).nullable().optional(),
-  website: z.string().url().nullable().optional(),
+  website: z.httpUrl().nullable().optional(),
   googlePlaceId: z.string().nullable().optional(),
   googleRating: z.number().min(0).max(5).nullable().optional(),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
-  socialUrl: z.string().url().max(2000),
+  socialUrl: z.httpUrl().max(2000),
 });
 export type ImportDraft = z.infer<typeof importDraftSchema>;

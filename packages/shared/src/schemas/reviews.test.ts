@@ -4,7 +4,7 @@ import { reviewFormSchema, upsertReviewInput } from "./reviews";
 describe("reviewStarsSchema (via upsertReviewInput)", () => {
   it("rejects stars = 0", () => {
     const result = upsertReviewInput.safeParse({
-      restaurantId: "00000000-0000-0000-0000-000000000001",
+      restaurantId: "00000000-0000-4000-8000-000000000001",
       stars: 0,
       text: "fine",
     });
@@ -13,7 +13,7 @@ describe("reviewStarsSchema (via upsertReviewInput)", () => {
 
   it("rejects stars = 6", () => {
     const result = upsertReviewInput.safeParse({
-      restaurantId: "00000000-0000-0000-0000-000000000001",
+      restaurantId: "00000000-0000-4000-8000-000000000001",
       stars: 6,
       text: "fine",
     });
@@ -22,7 +22,7 @@ describe("reviewStarsSchema (via upsertReviewInput)", () => {
 
   it("rejects text longer than 5000 characters", () => {
     const result = upsertReviewInput.safeParse({
-      restaurantId: "00000000-0000-0000-0000-000000000001",
+      restaurantId: "00000000-0000-4000-8000-000000000001",
       text: "a".repeat(5001),
     });
     expect(result.success).toBe(false);

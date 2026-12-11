@@ -843,14 +843,15 @@ This list is the source of truth for `.env.example`. All real values stay in the
 
 ### 10.6 AI provider (mostly set via admin UI; envs are bootstrap-only)
 
-| Variable         | Description                         | Default           |
-| ---------------- | ----------------------------------- | ----------------- |
-| `AI_ENABLED`     | Global on/off                       | `false`           |
-| `AI_PROVIDER`    | `anthropic` (preferred) or `openai` | `anthropic`       |
-| `AI_MODEL`       | Default model                       | `claude-opus-4-7` |
-| `AI_TEMPERATURE` | Sampling temperature                | `1.0`             |
-| `AI_MAX_TOKENS`  | Response cap                        | `4000`            |
-| `AI_TIMEOUT_MS`  | Per-call timeout                    | `300000`          |
+| Variable        | Description                         | Default           |
+| --------------- | ----------------------------------- | ----------------- |
+| `AI_ENABLED`    | Global on/off                       | `false`           |
+| `AI_PROVIDER`   | `anthropic` (preferred) or `openai` | `anthropic`       |
+| `AI_MODEL`      | Default model (Admin → AI wins)     | `claude-opus-5-5` |
+| `AI_MAX_TOKENS` | Response cap (includes thinking)    | `8000`            |
+| `AI_TIMEOUT_MS` | Per-call timeout                    | `300000`          |
+
+`AI_TEMPERATURE` was removed in v1.3.0: Claude API version `2026-10-21` rejects sampling parameters.
 
 Note: `AI_API_KEY` is intentionally **not** in env vars in production. It lives only in `app_config` encrypted with `MASTER_KEY`. An env-level `AI_API_KEY` may be set during local dev for convenience.
 

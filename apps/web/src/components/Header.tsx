@@ -33,6 +33,11 @@ type MenuItem = {
   danger?: boolean;
 };
 
+// Extra top space in the installed (home-screen) app, below iOS 26's status-bar blur.
+// Written out in full so Tailwind's scanner sees the class.
+const STANDALONE_TOP_PADDING =
+  "[@media(display-mode:standalone)]:pt-[calc(env(safe-area-inset-top)+0.75rem)]";
+
 export function Header({ userName, isAdmin, isDev }: Props) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -79,7 +84,10 @@ export function Header({ userName, isAdmin, isDev }: Props) {
         // pt-[env(safe-area-inset-top)]: the Navbar background extends behind the iOS status bar
         // (black-translucent makes it transparent, so our dark header fills that strip),
         // while this padding pushes the logo/buttons below it so they stay visible and tappable.
-        base: "pt-[env(safe-area-inset-top)]",
+        // In the installed app (display-mode: standalone) iOS 26 also draws its own blur/fade
+        // over the top of the screen that reaches a little past the status bar, so add extra
+        // room there to keep the logo and buttons clear of it. Safari tabs are unaffected.
+        base: `pt-[env(safe-area-inset-top)] ${STANDALONE_TOP_PADDING}`,
         wrapper: "px-4",
       }}
     >
@@ -177,7 +185,7 @@ export function Header({ userName, isAdmin, isDev }: Props) {
         )}
       </NavbarContent>
 
-      <NavbarMenu className="pt-[env(safe-area-inset-top)]">
+      <NavbarMenu className={`pt-[env(safe-area-inset-top)] ${STANDALONE_TOP_PADDING}`}>
         {navLinks.map(({ href, label, isActive }) => (
           <NavbarMenuItem key={href}>
             <Link

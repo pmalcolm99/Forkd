@@ -24,6 +24,8 @@ export async function downloadVideo(
       "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
       "-o",
       outputTemplate,
+      // "--" ends option parsing, so a URL can never be read as a yt-dlp flag.
+      "--",
       url,
     ],
     { timeout: 120_000 }

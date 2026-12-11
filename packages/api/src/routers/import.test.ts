@@ -17,7 +17,7 @@ vi.mock("@forkd/queue", () => ({
   importQueue: { add: vi.fn().mockResolvedValue({ id: "bq-job-1" }) },
 }));
 
-const TEST_UUID = "00000000-0000-0000-0000-000000000001";
+const TEST_UUID = "00000000-0000-4000-8000-000000000001";
 
 function makeMockDbWithCount(count: number) {
   // The import router does: select({ total: count() }).from(...).where(...) -> [{ total: N }]

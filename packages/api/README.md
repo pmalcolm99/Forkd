@@ -74,3 +74,14 @@ fingerprint in `restaurant_photos.source_ref` (`googlePhotoRef`: pixel size + co
 because Google's photo `name` token can change between requests. `selectGooglePhotosToFetch`
 (`external/google-photo.ts`) skips candidates already stored and, for photos saved before
 fingerprints existed, assumes they were the first ones in Google's order.
+
+## Claude models (`ai/claudeModels.ts`)
+
+`config.listClaudeModels` (admin-only) lists the models the saved API key can use, through the
+Anthropic Models API (`GET /v1/models`), newest first. Admin → AI refetches it on every visit and
+from its refresh button, so new Claude models appear without a Forkd release. `config.testClaude`
+checks the key and the saved model with `models.retrieve()`. Neither call generates tokens.
+
+Claude calls never send `temperature`/`top_p`/`top_k`: SDK 1.x uses API version `2026-10-21`,
+which rejects them. They also don't send `thinking` or `effort`, so any model picked in the
+dropdown (including older ones) works with its own defaults.

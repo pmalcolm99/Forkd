@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { db as dbType } from "@forkd/db";
-import { logger } from "@forkd/shared";
+import { DEFAULT_CLAUDE_MODEL, extractClaudeText, logger } from "@forkd/shared";
 import { getDecryptedConfigValue } from "../config/read";
 
 export type AiMetadataInput = {
@@ -34,9 +34,10 @@ export async function suggestRestaurantMetadata(
   const apiKey = await getDecryptedConfigValue("ai.claude.api_key", db);
   if (!apiKey) return { status: "not_configured" };
 
-  const model = (await getDecryptedConfigValue("ai.claude.model", db)) ?? "claude-opus-4-7";
-  const maxTokens = parseInt(process.env.AI_MAX_TOKENS ?? "4000", 10);
-  const temperature = parseFloat(process.env.AI_TEMPERATURE ?? "1.0");
+  const model = (await getDecryptedConfigValue("ai.claude.model", db)) ?? DEFAULT_CLAUDE_MODEL;
+  // Current models think before answering and thinking counts against
+  // max_tokens, so leave real headroom or the JSON gets cut off.
+  const maxTokens = parseInt(process.env.AI_MAX_TOKENS ?? "8000", 10);
   const timeoutMs = parseInt(process.env.AI_TIMEOUT_MS ?? "300000", 10);
 
   const contextParts = [`Name: ${input.name}`];
@@ -62,20 +63,29 @@ Return only the JSON object. No markdown fences, no preamble, no explanation.`;
       {
         model,
         max_tokens: maxTokens,
-        temperature,
+        // No `temperature`: API version 2026-10-21 rejects sampling parameters.
         messages: [{ role: "user", content: prompt }],
       },
       { signal: ac.signal }
     );
     clearTimeout(timer);
 
-    const block = message.content[0];
-    if (!block || block.type !== "text") {
-      logger.warn({ event: "ai_unexpected_content_type" }, "Claude returned non-text content");
-      return { status: "failed", error: "Unexpected response format" };
+    const extracted = extractClaudeText(message);
+    if (!extracted.ok) {
+      logger.warn(
+        { event: "ai_no_usable_text", reason: extracted.reason, stopReason: message.stop_reason },
+        "Claude returned no usable text"
+      );
+      return {
+        status: "failed",
+        error:
+          extracted.reason === "refusal"
+            ? "Claude declined this request"
+            : "Unexpected response format",
+      };
     }
 
-    const raw = stripFences(block.text);
+    const raw = stripFences(extracted.text);
 
     let parsed: ReturnType<typeof metadataSchema.safeParse>;
     try {

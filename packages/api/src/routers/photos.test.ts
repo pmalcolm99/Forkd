@@ -13,8 +13,8 @@ vi.mock("@forkd/shared", async (importOriginal) => {
   return { ...actual, logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } };
 });
 
-const RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
-const PHOTO_ID = "00000000-0000-0000-0000-000000000002";
+const RESTAURANT_ID = "00000000-0000-4000-8000-000000000001";
+const PHOTO_ID = "00000000-0000-4000-8000-000000000002";
 const USER_ID = "user-1";
 
 const baseRestaurant = {

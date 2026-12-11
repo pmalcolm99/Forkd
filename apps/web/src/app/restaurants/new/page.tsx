@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Input, Link, Spinner } from "@heroui/react";
 import type { CreateRestaurantInput } from "@forkd/shared";
-import { countryCodeEnum, usStateEnum } from "@forkd/shared";
+import { countryCodeEnum, safeExternalUrl, usStateEnum } from "@forkd/shared";
 import { trpc } from "@/lib/trpc/client";
 import { LinkButton } from "@/components/LinkButton";
 import { importDraftToPrefill } from "@/lib/importFlow";
@@ -90,6 +90,7 @@ function NewRestaurant() {
         </main>
       );
     }
+    const postUrl = safeExternalUrl(draft.socialUrl);
     return (
       <main className="mx-auto max-w-xl p-6">
         <LinkButton href="/restaurants" variant="light" size="sm" className="mb-4 -ml-2">
@@ -99,9 +100,13 @@ function NewRestaurant() {
         <Alert color="primary" className="mb-4">
           <span>
             Imported from{" "}
-            <Link href={draft.socialUrl} isExternal size="sm" className="break-all">
-              this post
-            </Link>
+            {postUrl ? (
+              <Link href={postUrl} isExternal size="sm" className="break-all">
+                this post
+              </Link>
+            ) : (
+              "this post"
+            )}
             . Review the details below and tap Add restaurant to save it.
           </span>
         </Alert>

@@ -36,3 +36,16 @@ After setup, set `CF_ACCESS_ENABLED=true` in `.env` and restart with `docker com
 ## Database migrations on container startup
 
 When the Docker image starts, it automatically runs `migrate.js` (compiled from `scripts/migrate.ts`) before Next.js launches. This script acquires a PostgreSQL advisory lock, applies any pending Drizzle migrations from `packages/db/migrations/`, releases the lock, then seeds the `cuisine_types` table if it is empty. The seed is idempotent — subsequent boots skip it. No separate `pnpm db:push` or migration commands are needed after `docker compose up`.
+
+## Admin config forms
+
+`app/admin/_components/ConfigKeyForm.tsx` handles saving and change-tracking for every admin
+settings tab. A non-secret field can supply its own control with `renderInput(value, setValue)`,
+which is how Admin → AI shows the live Claude model dropdown (`ClaudeModelSelect`). `onSaved(keys)`
+lets a tab react after a save (the AI tab reloads the model list when the API key changes).
+
+## External links
+
+Use `ExternalLinkButton` for links that leave Forkd. It opens a new tab with
+`rel="noopener noreferrer"`. Pass only URLs that went through `safeExternalUrl` from
+`@forkd/shared`.

@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
-import type { ZodType, ZodTypeDef } from "zod";
+import type { ZodType } from "zod";
 
 // Separate I (input) type from T (output) so TypeScript infers T from output only,
 // not from the input/default type — avoids incorrect inference when schema has .default()
 export function useZodForm<T extends Record<string, unknown>, I = unknown>(
-  schema: ZodType<T, ZodTypeDef, I>,
+  schema: ZodType<T, I>,
   defaults: Partial<T> = {}
 ) {
   const [values, setValues] = useState<Partial<T>>(defaults);

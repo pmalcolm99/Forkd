@@ -1,4 +1,5 @@
-import { z, type ZodTypeAny } from "zod";
+import { z } from "zod";
+import { DEFAULT_CLAUDE_MODEL } from "@forkd/shared";
 
 export type ConfigKeyDef = {
   key: string;
@@ -6,7 +7,7 @@ export type ConfigKeyDef = {
   requiredRole: "admin" | "owner";
   valueType: "string";
   defaultValue?: string;
-  validator?: ZodTypeAny;
+  validator?: z.ZodType<string>;
 };
 
 export const CONFIG_KEYS = [
@@ -21,8 +22,13 @@ export const CONFIG_KEYS = [
     isSecret: false,
     requiredRole: "admin",
     valueType: "string",
-    defaultValue: "claude-opus-4-7",
-    validator: z.string().min(1),
+    defaultValue: DEFAULT_CLAUDE_MODEL,
+    // Model ids are short slugs like "claude-opus-5-5"; keep junk out.
+    validator: z
+      .string()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9][a-z0-9.\-@:]*$/i, "Not a valid model id"),
   },
   {
     key: "transcription.api_key",

@@ -1,6 +1,9 @@
 "use client";
 
+import { DEFAULT_CLAUDE_MODEL } from "@forkd/shared";
+import { trpc } from "@/lib/trpc/client";
 import { ConfigKeyForm, type ConfigField } from "../../_components/ConfigKeyForm";
+import { ClaudeModelSelect } from "./ClaudeModelSelect";
 
 interface AiConfigFormProps {
   initialFields: Array<{
@@ -13,8 +16,10 @@ interface AiConfigFormProps {
 }
 
 export function AiConfigForm({ initialFields }: AiConfigFormProps) {
+  const utils = trpc.useUtils();
   const keyField = initialFields.find((f) => f.key === "ai.claude.api_key");
   const modelField = initialFields.find((f) => f.key === "ai.claude.model");
+  const defaultModel = modelField?.defaultValue ?? DEFAULT_CLAUDE_MODEL;
 
   const fields: ConfigField[] = [
     {
@@ -30,16 +35,23 @@ export function AiConfigForm({ initialFields }: AiConfigFormProps) {
       isSecret: false,
       isSet: modelField?.isSet ?? false,
       displayValue: modelField?.displayValue ?? "",
-      defaultValue: modelField?.defaultValue ?? "claude-opus-4-7",
+      defaultValue: defaultModel,
+      renderInput: (value, setValue) => (
+        <ClaudeModelSelect value={value} onChange={setValue} defaultValue={defaultModel} />
+      ),
     },
   ];
 
   return (
     <ConfigKeyForm
       title="Claude (Anthropic)"
-      description="Used for AI-assisted restaurant descriptions and social media import parsing."
+      description="Used for AI-assisted restaurant descriptions, social media import parsing, and receipt scanning."
       fields={fields}
       testProcedure="testClaude"
+      onSaved={(keys) => {
+        // A new key can unlock a different set of models — reload the list.
+        if (keys.includes("ai.claude.api_key")) void utils.config.listClaudeModels.invalidate();
+      }}
     />
   );
 }

@@ -34,10 +34,10 @@ describe("parseRestaurantFilters", () => {
 
   it("parses search and cuisineTypeId", () => {
     const params = new URLSearchParams(
-      "search=tacos&cuisineTypeId=00000000-0000-0000-0000-000000000001"
+      "search=tacos&cuisineTypeId=00000000-0000-4000-8000-000000000001"
     );
     const result = parseRestaurantFilters(params);
     expect(result.search).toBe("tacos");
-    expect(result.cuisineTypeId).toBe("00000000-0000-0000-0000-000000000001");
+    expect(result.cuisineTypeId).toBe("00000000-0000-4000-8000-000000000001");
   });
 });

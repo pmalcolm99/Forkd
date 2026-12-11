@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { db as dbType } from "@forkd/db";
 import { getDecryptedConfigValue, usStateEnum } from "@forkd/db";
-import { logger } from "@forkd/shared";
+import { DEFAULT_CLAUDE_MODEL, extractClaudeText, logger } from "@forkd/shared";
 
 export const extractionSchema = z.object({
   name: z.string().min(1),
@@ -34,7 +34,8 @@ export async function extractRestaurantInfo(
   if (!apiKey) throw new Error("Claude not configured: ai.claude.api_key is not set");
 
   const cfgModel = await getDecryptedConfigValue("ai.claude.model", db);
-  const model = cfgModel ?? "claude-opus-4-7";
+  const model = cfgModel ?? DEFAULT_CLAUDE_MODEL;
+  const timeoutMs = parseInt(process.env.AI_TIMEOUT_MS ?? "300000", 10);
 
   const prompt = `You are extracting restaurant information from a social media post about food.
 
@@ -56,16 +57,34 @@ Return ONLY a JSON object with exactly these fields:
 No markdown fences, no preamble, no explanation. JSON object only.`;
 
   const client = new Anthropic({ apiKey });
-  const message = await client.messages.create({
-    model,
-    max_tokens: 1024,
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  const block = message.content[0];
-  if (!block || block.type !== "text") {
-    throw new Error("Claude returned unexpected content type during restaurant extraction");
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  let message: Anthropic.Message;
+  try {
+    message = await client.messages.create(
+      {
+        model,
+        // Thinking counts against max_tokens on current models, so a tight
+        // budget truncates the JSON mid-object.
+        max_tokens: 8000,
+        messages: [{ role: "user", content: prompt }],
+      },
+      { signal: ac.signal }
+    );
+  } finally {
+    clearTimeout(timer);
   }
+
+  // Current models put a thinking block first, so never index content[0].
+  const extracted = extractClaudeText(message);
+  if (!extracted.ok) {
+    throw new Error(
+      extracted.reason === "refusal"
+        ? "Claude declined to read this post"
+        : "Claude returned no readable response during restaurant extraction"
+    );
+  }
+  const block = { text: extracted.text };
 
   let parsed: ReturnType<typeof extractionSchema.safeParse>;
   try {

@@ -1,15 +1,18 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
-vi.mock("@forkd/shared", () => ({
+vi.mock("@forkd/shared", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@forkd/shared")>()),
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 const mockMessagesCreate = vi.fn();
 
 vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn().mockImplementation(() => ({
-    messages: { create: mockMessagesCreate },
-  })),
+  // A regular function, not an arrow: the code calls `new Anthropic()`, and
+  // vitest 4 only lets function implementations be used as constructors.
+  default: vi.fn().mockImplementation(function () {
+    return { messages: { create: mockMessagesCreate } };
+  }),
 }));
 
 const mockGetDecryptedConfigValue = vi.fn();
@@ -19,10 +22,10 @@ vi.mock("../config/read", () => ({
 }));
 
 function makeTextResponse(text: string) {
-  return { content: [{ type: "text", text }] };
+  return { stop_reason: "end_turn", content: [{ type: "text", text }] };
 }
 
-function setupConfigValues(apiKey: string | null, model = "claude-opus-4-7") {
+function setupConfigValues(apiKey: string | null, model = "claude-opus-5-5") {
   mockGetDecryptedConfigValue.mockImplementation((key: string) => {
     if (key === "ai.claude.api_key") return Promise.resolve(apiKey);
     if (key === "ai.claude.model") return Promise.resolve(model);
@@ -81,6 +84,41 @@ describe("suggestRestaurantMetadata", () => {
     const result = await suggestRestaurantMetadata({ name: "Unknown Place" }, {} as never);
     expect(result.status).toBe("failed");
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it("reads the text block when a thinking block comes first", async () => {
+    setupConfigValues("sk-test-key");
+    mockMessagesCreate.mockResolvedValueOnce({
+      stop_reason: "end_turn",
+      content: [
+        { type: "thinking", thinking: "", signature: "sig" },
+        { type: "text", text: '{"cuisine":"Thai","description":"Spicy noodles."}' },
+      ],
+    });
+    const { suggestRestaurantMetadata } = await import("./anthropic");
+    const result = await suggestRestaurantMetadata({ name: "Thai Spot" }, {} as never);
+    expect(result).toEqual({ status: "success", cuisine: "Thai", description: "Spicy noodles." });
+  });
+
+  it("returns failed with a clear message on refusal", async () => {
+    setupConfigValues("sk-test-key");
+    mockMessagesCreate.mockResolvedValueOnce({ stop_reason: "refusal", content: [] });
+    const { suggestRestaurantMetadata } = await import("./anthropic");
+    const result = await suggestRestaurantMetadata({ name: "Nope" }, {} as never);
+    expect(result).toEqual({ status: "failed", error: "Claude declined this request" });
+  });
+
+  it("never sends sampling parameters", async () => {
+    setupConfigValues("sk-test-key");
+    mockMessagesCreate.mockClear();
+    mockMessagesCreate.mockResolvedValueOnce(
+      makeTextResponse('{"cuisine":"Mexican","description":"Tacos."}')
+    );
+    const { suggestRestaurantMetadata } = await import("./anthropic");
+    await suggestRestaurantMetadata({ name: "Taqueria" }, {} as never);
+    const params = mockMessagesCreate.mock.calls[0]![0] as Record<string, unknown>;
+    expect(params).not.toHaveProperty("temperature");
+    expect(params.model).toBe("claude-opus-5-5");
   });
 
   it("returns failed when SDK throws", async () => {

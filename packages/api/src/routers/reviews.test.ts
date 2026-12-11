@@ -14,7 +14,7 @@ vi.mock("@forkd/shared", async (importOriginal) => {
 });
 
 const baseRestaurant = {
-  id: "00000000-0000-0000-0000-000000000001",
+  id: "00000000-0000-4000-8000-000000000001",
   name: "Test Restaurant",
   address: "123 Main St",
   state: "CO" as const,
@@ -35,8 +35,8 @@ const baseRestaurant = {
 };
 
 const baseReview = {
-  id: "00000000-0000-0000-0000-000000000002",
-  restaurantId: "00000000-0000-0000-0000-000000000001",
+  id: "00000000-0000-4000-8000-000000000002",
+  restaurantId: "00000000-0000-4000-8000-000000000001",
   userId: "user-1",
   stars: 4 as number | null,
   text: "Great place!" as string | null,
@@ -120,7 +120,7 @@ describe("reviews.upsert", () => {
       isOwner: false,
     });
     const result = await caller.reviews.upsert({
-      restaurantId: "00000000-0000-0000-0000-000000000001",
+      restaurantId: "00000000-0000-4000-8000-000000000001",
       stars: 4,
     });
     expect(result).toMatchObject({ id: baseReview.id, stars: 4 });
@@ -136,7 +136,7 @@ describe("reviews.upsert", () => {
     });
     await expect(
       caller.reviews.upsert({
-        restaurantId: "00000000-0000-0000-0000-000000000001",
+        restaurantId: "00000000-0000-4000-8000-000000000001",
         stars: 3,
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });

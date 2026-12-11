@@ -47,5 +47,11 @@ describe("createRestaurantInput.socialUrl", () => {
 
   it("rejects a non-URL", () => {
     expect(createRestaurantInput.safeParse({ ...draft, socialUrl: "nope" }).success).toBe(false);
+    expect(
+      createRestaurantInput.safeParse({ ...draft, socialUrl: "javascript:alert(1)" }).success
+    ).toBe(false);
+    expect(
+      createRestaurantInput.safeParse({ ...draft, website: "javascript:alert(1)" }).success
+    ).toBe(false);
   });
 });

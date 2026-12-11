@@ -58,3 +58,26 @@ test.skipIf(!canProcessHeic)(
     expect(result.height).toBeGreaterThan(0);
   }
 );
+
+describe("processUploadedImage privacy", () => {
+  // Phone photos often carry GPS coordinates in EXIF. None of it may reach disk.
+  it("strips EXIF (including GPS) from both sizes", async () => {
+    const input = await sharp({
+      create: { width: 1200, height: 900, channels: 3, background: { r: 200, g: 100, b: 50 } },
+    })
+      .withExif({ IFD3: { GPSLatitudeRef: "N", GPSLatitude: "40/1 26/1 46/1" } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    expect((await sharp(input).metadata()).exif).toBeDefined();
+
+    const out = await processUploadedImage(input);
+    for (const buf of [out.full, out.thumb]) {
+      const meta = await sharp(buf).metadata();
+      expect(meta.exif).toBeUndefined();
+      expect(meta.orientation).toBeUndefined();
+    }
+    // Orientation 6 was applied (rotated 90°), not just dropped.
+    expect(out.width).toBeLessThan(out.height);
+  }, 20000);
+});

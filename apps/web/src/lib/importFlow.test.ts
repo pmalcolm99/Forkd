@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ImportDraft } from "@forkd/shared";
 import { importDraftToPrefill, importRedirect } from "./importFlow";
 
-const JOB = "00000000-0000-0000-0000-000000000001";
-const RID = "00000000-0000-0000-0000-000000000002";
+const JOB = "00000000-0000-4000-8000-000000000001";
+const RID = "00000000-0000-4000-8000-000000000002";
 
 describe("importRedirect", () => {
   it("sends a completed draft to the Add page", () => {

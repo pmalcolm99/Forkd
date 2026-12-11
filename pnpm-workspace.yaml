@@ -6,3 +6,8 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   sharp: true
+# One @types/node for the whole workspace, matching the Node 22 runtime.
+# Without this, @types/pg pulls in @types/node@latest and two copies of the
+# global AbortSignal type clash during typecheck.
+overrides:
+  "@types/node": "^22.20.7"

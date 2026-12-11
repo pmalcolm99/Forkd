@@ -540,7 +540,7 @@ export const restaurantsRouter = router({
       z.object({
         name: z.string().min(1).max(200),
         address: z.string().max(500).nullish(),
-        website: z.string().url().nullish(),
+        website: z.httpUrl().nullish(),
       })
     )
     .mutation(async ({ input, ctx }) => {

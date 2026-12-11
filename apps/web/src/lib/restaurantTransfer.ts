@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { asc, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { restaurantStatusEnum, usStateEnum } from "@forkd/shared";
+import { restaurantStatusEnum, safeExternalUrl, usStateEnum } from "@forkd/shared";
 import { db, restaurants, restaurantReviews, cuisineTypes, user } from "@forkd/db";
 
 // ---------------------------------------------------------------------------
@@ -210,14 +210,15 @@ export async function importRestaurants(tx: Tx, doc: TransferDocument): Promise<
       country: r.country ?? "US",
       cuisineTypeId,
       description: r.description,
-      website: r.website,
+      // Imported files are untrusted: drop anything that isn't a plain http(s) link.
+      website: safeExternalUrl(r.website),
       status: r.status,
       // numeric() expects string on insert; JSON supplies numbers
       latitude: r.latitude != null ? String(r.latitude) : null,
       longitude: r.longitude != null ? String(r.longitude) : null,
       googlePlaceId: r.googlePlaceId,
       googleRating: r.googleRating != null ? String(r.googleRating) : null,
-      socialUrl: r.socialUrl,
+      socialUrl: safeExternalUrl(r.socialUrl),
       addedByUserId: null, // original user doesn't exist on this instance
       createdAt: new Date(r.createdAt),
       updatedAt: new Date(),

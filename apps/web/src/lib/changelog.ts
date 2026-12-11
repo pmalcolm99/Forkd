@@ -9,6 +9,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    highlights: [
+      {
+        title: "Jump back to the original post",
+        description:
+          "Restaurants you imported from TikTok, YouTube or Facebook now have a button at the top of their page that opens the video or post they came from.",
+      },
+    ],
+  },
+  {
     version: "1.2.3",
     highlights: [
       {

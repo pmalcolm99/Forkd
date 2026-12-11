@@ -8,6 +8,7 @@ import { adminProcedure, ownerProcedure, protectedProcedure, router } from "../t
 import { CONFIG_KEYS, CONFIG_KEY_MAP, configKeyEnum } from "../config/keys";
 import { getDecryptedConfigValue } from "../config/read";
 import { searchPlaces } from "../external/google-places";
+import { listClaudeModels, testClaudeConnection } from "../ai/claudeModels";
 
 // 0.5-second silent WAV (16kHz mono 16-bit PCM) — embedded for standalone-build
 // compatibility (packages/ files are not copied into Next.js standalone output).
@@ -93,41 +94,11 @@ export const configRouter = router({
       return { ok: true };
     }),
 
-  testClaude: adminProcedure.mutation(async ({ ctx }) => {
-    const apiKey = await getDecryptedConfigValue("ai.claude.api_key", ctx.db);
-    if (!apiKey) return { ok: false, error: "API key not configured" };
+  // Models the configured key can use, for the Admin → AI dropdown.
+  // The page refetches this on every visit, so it is never cached server-side.
+  listClaudeModels: adminProcedure.query(async ({ ctx }) => listClaudeModels(ctx.db)),
 
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 10_000);
-
-    try {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "claude-haiku-4-5",
-          max_tokens: 1,
-          messages: [{ role: "user", content: "hi" }],
-        }),
-        signal: ac.signal,
-      });
-      clearTimeout(timer);
-      if (resp.ok) return { ok: true };
-      if (resp.status === 401) return { ok: false, error: "Invalid API key" };
-      if (resp.status === 403) return { ok: false, error: "API key lacks permission" };
-      return { ok: false, error: `API returned ${resp.status}` };
-    } catch (err) {
-      clearTimeout(timer);
-      if (err instanceof Error && err.name === "AbortError") {
-        return { ok: false, error: "Request timed out" };
-      }
-      return { ok: false, error: "Connection failed" };
-    }
-  }),
+  testClaude: adminProcedure.mutation(async ({ ctx }) => testClaudeConnection(ctx.db)),
 
   testWhisper: adminProcedure.mutation(async ({ ctx }) => {
     const apiKey = await getDecryptedConfigValue("transcription.api_key", ctx.db);

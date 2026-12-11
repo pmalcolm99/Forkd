@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Input } from "@heroui/react";
 import { trpc } from "@/lib/trpc/client";
 
@@ -12,6 +12,11 @@ export interface ConfigField {
   displayValue: string;
   defaultValue?: string | null;
   placeholder?: string;
+  /**
+   * Optional custom control for a non-secret field (e.g. a dropdown). Receives
+   * the current value and a setter; saving and change-tracking stay here.
+   */
+  renderInput?: (value: string, setValue: (value: string) => void) => ReactNode;
 }
 
 interface ConfigKeyFormProps {
@@ -19,6 +24,8 @@ interface ConfigKeyFormProps {
   description?: string;
   fields: ConfigField[];
   testProcedure?: "testClaude" | "testWhisper" | "testGooglePlaces";
+  /** Called with the keys that were saved, after a successful save. */
+  onSaved?: (keys: string[]) => void;
 }
 
 type FieldState = {
@@ -28,7 +35,13 @@ type FieldState = {
 
 type TestStatus = "idle" | "saving" | "testing" | { ok: boolean; error?: string };
 
-export function ConfigKeyForm({ title, description, fields, testProcedure }: ConfigKeyFormProps) {
+export function ConfigKeyForm({
+  title,
+  description,
+  fields,
+  testProcedure,
+  onSaved,
+}: ConfigKeyFormProps) {
   const [fieldStates, setFieldStates] = useState<Record<string, FieldState>>(() =>
     Object.fromEntries(fields.map((f) => [f.key, { replacing: false, newValue: "" }]))
   );
@@ -82,6 +95,7 @@ export function ConfigKeyForm({ title, description, fields, testProcedure }: Con
         return false;
       }
     }
+    if (saves.length > 0) onSaved?.(saves.map((s) => s.key));
     return true;
   }
 
@@ -164,6 +178,16 @@ export function ConfigKeyForm({ title, description, fields, testProcedure }: Con
                       Cancel
                     </Button>
                   </div>
+                )}
+              </div>
+            );
+          }
+
+          if (field.renderInput) {
+            return (
+              <div key={field.key}>
+                {field.renderInput(nonSecretValues[field.key] ?? "", (v) =>
+                  setNonSecretValues((prev) => ({ ...prev, [field.key]: v }))
                 )}
               </div>
             );

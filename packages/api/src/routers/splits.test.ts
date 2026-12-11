@@ -14,9 +14,9 @@ vi.mock("@forkd/queue", () => ({
   receiptQueue: { add: (...args: unknown[]) => addMock(...args) },
 }));
 
-const SPLIT_ID = "00000000-0000-0000-0000-0000000000a1";
-const ITEM_ID = "00000000-0000-0000-0000-0000000000b1";
-const PARTICIPANT_ID = "00000000-0000-0000-0000-0000000000c1";
+const SPLIT_ID = "00000000-0000-4000-8000-0000000000a1";
+const ITEM_ID = "00000000-0000-4000-8000-0000000000b1";
+const PARTICIPANT_ID = "00000000-0000-4000-8000-0000000000c1";
 
 const baseSplit = {
   id: SPLIT_ID,
@@ -103,14 +103,12 @@ function makeMockDb(o: Overrides = {}) {
       },
       billSplitItems: { findFirst: vi.fn().mockResolvedValue(item) },
       user: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue({
-            id: "user-1",
-            firstName: "Preston",
-            lastName: "M",
-            name: "Preston M",
-          }),
+        findFirst: vi.fn().mockResolvedValue({
+          id: "user-1",
+          firstName: "Preston",
+          lastName: "M",
+          name: "Preston M",
+        }),
       },
       appConfig: { findFirst: vi.fn().mockResolvedValue(null) },
     },
@@ -235,7 +233,7 @@ describe("splits.setClaims — you may only pick your own items", () => {
     await caller.splits.setClaims({
       splitId: SPLIT_ID,
       participantId: PARTICIPANT_ID,
-      claims: [{ itemId: "00000000-0000-0000-0000-0000000000ff", shares: 1 }],
+      claims: [{ itemId: "00000000-0000-4000-8000-0000000000ff", shares: 1 }],
     });
     // Old claims cleared, nothing inserted.
     expect(db.delete).toHaveBeenCalled();

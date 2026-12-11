@@ -2,7 +2,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { db as dbType } from "@forkd/db";
 import { getDecryptedConfigValue } from "@forkd/db";
-import { expandItemQuantity, logger, moneyStringToCents } from "@forkd/shared";
+import {
+  DEFAULT_CLAUDE_MODEL,
+  expandItemQuantity,
+  logger,
+  moneyStringToCents,
+} from "@forkd/shared";
 
 /**
  * Receipt OCR + structured extraction via Claude vision.
@@ -142,7 +147,7 @@ export async function extractReceipt(
   if (!apiKey) throw new Error("Claude not configured: ai.claude.api_key is not set");
 
   const cfgModel = await getDecryptedConfigValue("ai.claude.model", db);
-  const model = cfgModel ?? "claude-opus-5";
+  const model = cfgModel ?? DEFAULT_CLAUDE_MODEL;
   const timeoutMs = parseInt(process.env.AI_TIMEOUT_MS ?? "300000", 10);
 
   const client = new Anthropic({ apiKey });
@@ -179,6 +184,11 @@ export async function extractReceipt(
     );
   } finally {
     clearTimeout(timer);
+  }
+
+  if (message.stop_reason === "refusal") {
+    logger.warn({ event: "receipt_refusal" }, "Claude declined the receipt extraction");
+    throw new Error("Claude declined to read this receipt");
   }
 
   // Find the first text block rather than indexing content[0]: models with

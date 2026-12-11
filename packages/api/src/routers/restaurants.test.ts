@@ -14,7 +14,7 @@ vi.mock("@forkd/shared", async (importOriginal) => {
 });
 
 const baseRestaurant = {
-  id: "00000000-0000-0000-0000-000000000001",
+  id: "00000000-0000-4000-8000-000000000001",
   name: "Test Restaurant",
   address: "123 Main St",
   state: "CO" as const,
@@ -95,7 +95,7 @@ describe("restaurants.delete", () => {
       isOwner: false,
     });
     const result = await caller.restaurants.delete({
-      id: "00000000-0000-0000-0000-000000000001",
+      id: "00000000-0000-4000-8000-000000000001",
     });
     expect(result).toEqual({ success: true });
   });
@@ -108,7 +108,7 @@ describe("restaurants.delete", () => {
       isOwner: false,
     });
     await expect(
-      caller.restaurants.delete({ id: "00000000-0000-0000-0000-000000000001" })
+      caller.restaurants.delete({ id: "00000000-0000-4000-8000-000000000001" })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
@@ -120,7 +120,7 @@ describe("restaurants.delete", () => {
       isOwner: false,
     });
     const result = await caller.restaurants.delete({
-      id: "00000000-0000-0000-0000-000000000001",
+      id: "00000000-0000-4000-8000-000000000001",
     });
     expect(result).toEqual({ success: true });
   });
@@ -133,7 +133,7 @@ describe("restaurants.delete", () => {
       isOwner: true,
     });
     const result = await caller.restaurants.delete({
-      id: "00000000-0000-0000-0000-000000000001",
+      id: "00000000-0000-4000-8000-000000000001",
     });
     expect(result).toEqual({ success: true });
   });
@@ -148,7 +148,7 @@ describe("restaurants.delete", () => {
       isOwner: false,
     });
     await expect(
-      caller.restaurants.delete({ id: "00000000-0000-0000-0000-000000000001" })
+      caller.restaurants.delete({ id: "00000000-0000-4000-8000-000000000001" })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
@@ -163,7 +163,7 @@ describe("restaurants.get", () => {
       isOwner: false,
     });
     await expect(
-      caller.restaurants.get({ id: "00000000-0000-0000-0000-000000000001" })
+      caller.restaurants.get({ id: "00000000-0000-4000-8000-000000000001" })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
@@ -179,7 +179,7 @@ describe("restaurants.update", () => {
     });
     await expect(
       caller.restaurants.update({
-        id: "00000000-0000-0000-0000-000000000001",
+        id: "00000000-0000-4000-8000-000000000001",
         name: "New Name",
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
